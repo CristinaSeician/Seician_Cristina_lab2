@@ -22,6 +22,27 @@ namespace Seician_Cristina_lab2.Migrations
 
             SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
 
+            modelBuilder.Entity("Seician_Cristina_lab2.Models.Authors", b =>
+                {
+                    b.Property<int>("ID")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("ID"));
+
+                    b.Property<string>("FirstName")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("LastName")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.HasKey("ID");
+
+                    b.ToTable("Authors");
+                });
+
             modelBuilder.Entity("Seician_Cristina_lab2.Models.Book", b =>
                 {
                     b.Property<int>("ID")
@@ -30,9 +51,8 @@ namespace Seician_Cristina_lab2.Migrations
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("ID"));
 
-                    b.Property<string>("Author")
-                        .IsRequired()
-                        .HasColumnType("nvarchar(max)");
+                    b.Property<int?>("AuthorsID")
+                        .HasColumnType("int");
 
                     b.Property<int?>("GenreID")
                         .HasColumnType("int");
@@ -45,6 +65,8 @@ namespace Seician_Cristina_lab2.Migrations
                         .HasColumnType("nvarchar(max)");
 
                     b.HasKey("ID");
+
+                    b.HasIndex("AuthorsID");
 
                     b.HasIndex("GenreID");
 
@@ -106,6 +128,9 @@ namespace Seician_Cristina_lab2.Migrations
                     b.Property<int?>("CustomerID")
                         .HasColumnType("int");
 
+                    b.Property<DateTime>("OrderDate")
+                        .HasColumnType("datetime2");
+
                     b.HasKey("OrderID");
 
                     b.HasIndex("BookID");
@@ -117,9 +142,15 @@ namespace Seician_Cristina_lab2.Migrations
 
             modelBuilder.Entity("Seician_Cristina_lab2.Models.Book", b =>
                 {
+                    b.HasOne("Seician_Cristina_lab2.Models.Authors", "Authors")
+                        .WithMany()
+                        .HasForeignKey("AuthorsID");
+
                     b.HasOne("Seician_Cristina_lab2.Models.Genre", "Genre")
                         .WithMany()
                         .HasForeignKey("GenreID");
+
+                    b.Navigation("Authors");
 
                     b.Navigation("Genre");
                 });

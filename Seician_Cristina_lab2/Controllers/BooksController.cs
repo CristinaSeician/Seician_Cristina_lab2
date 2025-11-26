@@ -20,12 +20,60 @@ namespace Seician_Cristina_lab2.Controllers
         }
 
         // GET: Books
-        public async Task<IActionResult> Index()
+        /*public async Task<IActionResult> Index()
         {
-            var seician_Cristina_lab2Context = _context.Book.Include(b => b.Genre);
+            var seician_Cristina_lab2Context = _context.Book.Include(b => b.Genre).Include(b=>b.Authors);
             return View(await seician_Cristina_lab2Context.ToListAsync());
-        }
+        }*/
 
+        public async Task<IActionResult> Index(string sortOrder,string searchString)
+        {
+            ViewData["TitleSortParm"] = String.IsNullOrEmpty(sortOrder) ? "title_desc" : "";
+            ViewData["PriceSortParm"] = sortOrder == "Price" ? "price_desc" : "Price";
+            ViewData["AuthorsNameSortParm"] = sortOrder == "Author" ? "author_desc" : "Author";
+            ViewData["CurrentFilter"] = searchString;
+            var books =await (from b in _context.Book
+                        join a in _context.Authors on b.AuthorsID equals a.ID into authorGroup
+                        from a in authorGroup.DefaultIfEmpty() // left join
+                        join g in _context.Genre on b.GenreID equals g.ID into genreGroup
+                        from g in genreGroup.DefaultIfEmpty()
+                        select new BookViewModel
+                        {
+                            ID = b.ID,
+                            Title = b.Title,
+                            Price = b.Price,
+                            FullName = a != null ? a.FullName : "Unknown Author",
+                            Genre =b.Genre
+                        }).ToListAsync();
+            if (!String.IsNullOrEmpty(searchString))
+            {
+                books = books.Where(s => s.Title.Contains(searchString)).ToList();
+            }
+
+            switch (sortOrder)
+            {
+                case "title_desc":
+                    books = books.OrderByDescending(b => b.Title).ToList();
+                    break;
+                case "Price":
+                    books = books.OrderBy(b => b.Price).ToList();
+                    break;
+                case "price_desc":
+                    books = books.OrderByDescending(b => b.Price).ToList();
+                    break;
+                case "Author":
+                    books = books.OrderBy(b => b.FullName).ToList();
+                    break;
+                case "author_desc":
+                    books = books.OrderByDescending(b => b.FullName).ToList();
+                    break;
+                default:
+                    books = books.OrderBy(b => b.Title).ToList();
+                    break;
+            }
+            return View(books);
+
+        }
         // GET: Books/Details/5
         public async Task<IActionResult> Details(int? id)
         {
@@ -35,8 +83,11 @@ namespace Seician_Cristina_lab2.Controllers
             }
 
             var book = await _context.Book
-                .Include(b => b.Genre)
-                .FirstOrDefaultAsync(m => m.ID == id);
+             .Include(s => s.Orders)
+             .ThenInclude(e => e.Customer)
+             .AsNoTracking()
+             .FirstOrDefaultAsync(m => m.ID == id);
+
             if (book == null)
             {
                 return NotFound();
@@ -49,6 +100,7 @@ namespace Seician_Cristina_lab2.Controllers
         public IActionResult Create()
         {
             ViewData["GenreID"] = new SelectList(_context.Set<Genre>(), "ID", "Name");
+            ViewData["AuthorsID"] = new SelectList(_context.Set<Authors>(), "ID", "LastName");
             return View();
         }
 
@@ -57,15 +109,24 @@ namespace Seician_Cristina_lab2.Controllers
         // For more details, see http://go.microsoft.com/fwlink/?LinkId=317598.
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public async Task<IActionResult> Create([Bind("ID,Title,Author,Price,GenreID")] Book book)
+        public async Task<IActionResult> Create([Bind("Title,AuthorsID,Price,GenreID")] Book book)
         {
-            if (ModelState.IsValid)
+            try
             {
-                _context.Add(book);
-                await _context.SaveChangesAsync();
-                return RedirectToAction(nameof(Index));
+                if (ModelState.IsValid)
+                {
+                    _context.Add(book);
+                    await _context.SaveChangesAsync();
+                    return RedirectToAction(nameof(Index));
+                }
             }
-            ViewData["GenreID"] = new SelectList(_context.Set<Genre>(), "ID", "ID", book.GenreID);
+            catch(DbUpdateException /* ex*/)
+            {
+                ModelState.AddModelError("", "Unable to save changes. " +
+                "Try again, and if the problem persists ");
+            }
+            ViewData["GenreID"] = new SelectList(_context.Set<Genre>(), "ID", "Name", book.GenreID);
+            ViewData["AuthorsID"] = new SelectList(_context.Set<Authors>(), "ID", "LastName", book.AuthorsID);
             return View(book);
         }
 
@@ -82,7 +143,9 @@ namespace Seician_Cristina_lab2.Controllers
             {
                 return NotFound();
             }
-            ViewData["GenreID"] = new SelectList(_context.Set<Genre>(), "ID", "ID", book.GenreID);
+            ViewData["GenreID"] = new SelectList(_context.Set<Genre>(), "ID", "Name", book.GenreID);
+            ViewData["AuthorsID"] = new SelectList(_context.Set<Authors>(), "ID", "LastName", book.AuthorsID);
+
             return View(book);
         }
 
@@ -91,7 +154,7 @@ namespace Seician_Cristina_lab2.Controllers
         // For more details, see http://go.microsoft.com/fwlink/?LinkId=317598.
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public async Task<IActionResult> Edit(int id, [Bind("ID,Title,Author,Price,GenreID")] Book book)
+        /*public async Task<IActionResult> Edit(int id, [Bind("ID,Title,AuthorsID,Price,GenreID")] Book book)
         {
             if (id != book.ID)
             {
@@ -118,8 +181,35 @@ namespace Seician_Cristina_lab2.Controllers
                 }
                 return RedirectToAction(nameof(Index));
             }
-            ViewData["GenreID"] = new SelectList(_context.Set<Genre>(), "ID", "ID", book.GenreID);
+            ViewData["GenreID"] = new SelectList(_context.Set<Genre>(), "ID", "Name", book.GenreID);
             return View(book);
+        }*/
+        public async Task<IActionResult> EditPost(int? id)
+        {
+            if (id == null)
+            {
+                return NotFound();
+            }
+            var bookToUpdate = await _context.Book.FirstOrDefaultAsync(s => s.ID == id);
+            if (await TryUpdateModelAsync<Book>(
+            bookToUpdate,
+            "",
+            s => s.AuthorsID, s => s.Title, s => s.Price, s => s.GenreID))
+            {
+                try
+                {
+                    await _context.SaveChangesAsync();
+                    return RedirectToAction(nameof(Index));
+                }
+                catch (DbUpdateException /* ex */)
+                {
+                    ModelState.AddModelError("", "Unable to save changes. " +
+                    "Try again, and if the problem persists");
+                }
+            }
+            ViewData["AuthorsID"] = new SelectList(_context.Authors, "ID", "FullName",
+           bookToUpdate.AuthorsID);
+            return View(bookToUpdate);
         }
 
         // GET: Books/Delete/5
@@ -131,7 +221,7 @@ namespace Seician_Cristina_lab2.Controllers
             }
 
             var book = await _context.Book
-                .Include(b => b.Genre)
+                .Include(b => b.Genre).Include(b=>b.Authors)
                 .FirstOrDefaultAsync(m => m.ID == id);
             if (book == null)
             {

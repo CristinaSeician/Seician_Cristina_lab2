@@ -17,5 +17,7 @@ namespace Seician_Cristina_lab2.Data
         public DbSet<Seician_Cristina_lab2.Models.Book> Book { get; set; } = default!;
         public DbSet<Seician_Cristina_lab2.Models.Customer> Customer { get; set; } = default!;
         public DbSet<Seician_Cristina_lab2.Models.Genre> Genre { get; set; } = default!;
+        public DbSet<Seician_Cristina_lab2.Models.Authors> Authors { get; set; } = default!;
+        public DbSet<Seician_Cristina_lab2.Models.Order> Order { get; set; } = default!;
     }
 }
